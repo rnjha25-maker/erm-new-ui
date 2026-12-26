@@ -1,0 +1,1050 @@
+/* ============================================================================
+   Design system — single source of truth.
+
+   Structure
+     1. Structural tokens   radii, type scale, motion, keyframes  (theme-agnostic)
+     2. Semantic palette    role-based colour names, derived values
+     3. Theme sets          one block per theme, selected via <html data-theme>
+     4. Utilities           gradients, glass, canvas, motion helpers
+     5. Base layer          element defaults
+     6. Reduced motion      honours the OS setting
+
+   Colour tokens are named by ROLE, not by hue, so a theme can be swapped
+   without renaming anything in the components:
+
+     accent          primary brand colour
+     accent-strong   pressed / high-contrast variant
+     accent-pale     low-emphasis variant (e.g. partial-permission dot)
+     accent-2        gradient partner
+     warn            needs attention
+     info            neutral-informational
+     ink / muted     primary / secondary text
+     glass, sheen, field, line…   surfaces and hairlines
+
+   Adding a theme means adding one block in section 3. Nothing else changes.
+
+   Tailwind v4 exposes each token as a utility:
+     --color-accent -> bg-accent  text-accent  border-accent  fill-accent
+     --radius-4xl   -> rounded-4xl
+     --shadow-cta   -> shadow-cta
+     --text-lg      -> text-lg
+     --font-head    -> font-head
+     --ease-exit    -> ease-exit
+     --animate-rise -> animate-rise
+   ========================================================================= */
+
+@import url("https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Manrope:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap");
+@import "tailwindcss";
+
+/* ============================================================================
+   1 + 2. Structural tokens and the semantic palette
+   `static` keeps every token in the compiled output even when no utility
+   references it yet, so the variables stay available to plain CSS and SVG.
+   ========================================================================= */
+
+@theme static {
+  /* ---------- Palette lockdown ------------------------------------------
+     Tailwind's stock colours are dropped so styling cannot drift outside
+     this file — `bg-slate-500` and friends no longer compile. Remove this
+     reset if you ever need the default palette back.
+     -------------------------------------------------------------------- */
+  --color-*: initial;
+  --color-white: #fff;
+  --color-black: #000;
+  --color-transparent: transparent;
+
+  /* ---------- Typefaces -------------------------------------------------
+     Values are per-theme; these are the fallbacks.
+     -------------------------------------------------------------------- */
+  --font-head:
+    "Space Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-body:
+    "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: var(--font-body); /* default for <body> */
+
+  /* Declared rather than inherited from Tailwind's defaults, because the
+     hierarchy diagram is drawn with box-drawing characters and only lines up
+     if every glyph is the same width. */
+  --font-mono:
+    ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono",
+    monospace;
+
+  /* ---------- Semantic palette ------------------------------------------
+     Declared here so Tailwind generates the utilities. The actual values
+     come from the theme blocks in section 3.
+     -------------------------------------------------------------------- */
+  --color-ink: #1c2a22;
+  --color-muted: #5e6a5f;
+
+  --color-accent: #0e8f6b;
+  --color-accent-strong: #0a6b50;
+  --color-accent-pale: #b7dccb;
+  --color-accent-2: #d9a94d;
+  --color-warn: #e8735a;
+  --color-info: #1c8fa0;
+
+  --color-glass: rgb(255 255 255 / 0.6);
+  --color-glass-border: rgb(255 255 255 / 0.75);
+  --color-sheen: rgb(255 255 255 / 0.5);
+  --color-field: rgb(255 255 255 / 0.7);
+  --color-scrim: rgb(28 42 34 / 0.35);
+
+  /* Opaque elevated surface for menus and popovers. These float over
+     arbitrary content, and a translucent fill lets whatever is underneath
+     bleed through and wreck legibility. A popover's own backdrop-filter
+     can't help: the frosted ancestor is already a backdrop root, so the
+     blur only ever sees that ancestor's content, not the page behind it. */
+  --color-surface: #fffdf8;
+
+  /* Frost radius. Blur raster cost scales with this, and it's paid again
+     whenever the backdrop changes. Over a soft gradient canvas there's little
+     high-frequency detail to blur, so 14px reads much like the original 22px
+     for less raster work. Going lower (10px) measured no better than 14px —
+     the difference sat inside run-to-run variance — so this is the cheapest
+     value that still clearly looks frosted. */
+  --blur-glass: 14px;
+
+  /* ---------- Derived values --------------------------------------------
+     Washes and hairlines are color-mixed from the tokens above, so every
+     theme gets a consistent set from a handful of base colours instead of
+     restating twenty translucent variants.
+     -------------------------------------------------------------------- */
+  --color-line: color-mix(in oklab, var(--color-ink) 9%, transparent);
+  --color-line-soft: color-mix(in oklab, var(--color-ink) 10%, transparent);
+  --color-line-strong: color-mix(in oklab, var(--color-ink) 14%, transparent);
+  --color-ink-faint: color-mix(in oklab, var(--color-ink) 6%, transparent);
+  --color-ink-dim: color-mix(in oklab, var(--color-ink) 15%, transparent);
+
+  --color-accent-faint: color-mix(
+    in oklab,
+    var(--color-accent) 8%,
+    transparent
+  );
+  --color-accent-tint: color-mix(
+    in oklab,
+    var(--color-accent) 12%,
+    transparent
+  );
+  --color-accent-soft: color-mix(
+    in oklab,
+    var(--color-accent) 15%,
+    transparent
+  );
+  --color-accent-2-soft: color-mix(
+    in oklab,
+    var(--color-accent-2) 20%,
+    transparent
+  );
+  --color-info-soft: color-mix(in oklab, var(--color-info) 16%, transparent);
+  --color-warn-soft: color-mix(in oklab, var(--color-warn) 18%, transparent);
+
+  /* ---------- Brand panel ------------------------------------------------
+     The left half of the sign-in screen. This is the one surface that is
+     NOT color-mixed, because deriving it can't satisfy both goals at once:
+
+       · the wordmark sits on it and needs 3:1 against it
+       · it should read as a distinct slab beside the canvas half
+
+     In the light themes those pull in opposite directions. The `orbit`
+     theme's emerald accent needs the panel light to clear 3:1, while
+     separating that panel from a near-white canvas needs it dark —
+     measured, no single value satisfies both. So each theme states its own,
+     tuned for text contrast, and the division is carried structurally by a
+     hairline on the panel's trailing edge instead of by tone alone.
+
+     Text on the panel is the theme's own `--color-ink` / `--color-muted`,
+     which are already tuned for a ground of this lightness.
+
+     Adding a theme: pick a panel a step or two off `--canvas-base` and check
+     the wordmark clears 3:1 and ink/muted clear 4.5:1 against it.
+     -------------------------------------------------------------------- */
+  --color-brand-panel: #f1e7d0;
+
+  /* The wordmark follows the accent, which every theme already tunes for
+     legibility against its own ground. */
+  --color-wordmark: var(--color-accent);
+
+  /* ---------- Radii ------------------------------------------------------ */
+  --radius-xs: 9px; /* nav icon tile */
+  --radius-sm: 10px; /* org select */
+  --radius-md: 11px; /* brand mark, hamburger */
+  --radius-lg: 13px; /* small buttons */
+  --radius-xl: 14px; /* inputs, primary button */
+  --radius-2xl: 16px; /* nav item */
+  --radius-3xl: 22px; /* top bar, stat tile */
+  --radius-4xl: 24px; /* panel */
+  --radius-5xl: 26px; /* sidebar */
+  --radius-6xl: 28px; /* login card */
+
+  /* ---------- Type scale ------------------------------------------------
+     Eleven steps. Each pins its own line-height, because overriding only
+     the font size leaves Tailwind's original line-height for that step.
+     -------------------------------------------------------------------- */
+  --text-micro: 9px; /* org-chart sub-labels */
+  --text-micro--line-height: 1.3;
+  --text-2xs: 10.5px; /* nav section labels, table headers, badges */
+  --text-2xs--line-height: 1.4;
+  --text-xs: 11.5px; /* hints, meta, deltas */
+  --text-xs--line-height: 1.45;
+  --text-sm: 12.5px; /* field labels, table cells */
+  --text-sm--line-height: 1.45;
+  --text-base: 13.5px; /* body, nav items, entity names */
+  --text-base--line-height: 1.5;
+  --text-md: 14px; /* inputs, primary button, org switch */
+  --text-md--line-height: 1.5;
+  --text-lg: 15px; /* panel titles */
+  --text-lg--line-height: 1.4;
+  --text-xl: 18px; /* brand wordmark */
+  --text-xl--line-height: 1.3;
+  --text-2xl: 22px; /* login heading */
+  --text-2xl--line-height: 1.25;
+  --text-3xl: 23px; /* page title */
+  --text-3xl--line-height: 1.25;
+  --text-4xl: 25px; /* stat numbers */
+  --text-4xl--line-height: 1.2;
+  /* Login wordmark. Fluid rather than a fixed step with breakpoints: it sits
+     in a half-width panel, so between `md` and roughly 1100px a fixed 68px
+     overflows the column. clamp() keeps it from ever outgrowing its half. */
+  --text-hero: clamp(34px, 5vw, 68px);
+  --text-hero--line-height: 1.04;
+
+  /* ---------- Elevation -------------------------------------------------
+     Brand-tinted shadows derive from --color-accent, so they retint with
+     the theme. Ambient shadows use the per-theme --color-shade.
+     -------------------------------------------------------------------- */
+  --shadow-glass: 0 8px 30px var(--color-shade);
+  --shadow-lift: 0 14px 38px var(--color-shade-strong);
+  --shadow-mark: 0 6px 16px
+    color-mix(in oklab, var(--color-accent) 35%, transparent);
+  --shadow-avatar: 0 6px 14px
+    color-mix(in oklab, var(--color-accent) 30%, transparent);
+  --shadow-chip: 0 8px 16px
+    color-mix(in oklab, var(--color-accent) 28%, transparent);
+  --shadow-nav: 0 8px 18px
+    color-mix(in oklab, var(--color-accent) 30%, transparent);
+  --shadow-cta: 0 10px 24px
+    color-mix(in oklab, var(--color-accent) 30%, transparent);
+
+  /* ---------- Motion ----------------------------------------------------
+     Four durations and three curves, so timing stays consistent instead of
+     every component inventing its own.
+
+       ease-exit   decelerating      — things arriving on screen
+       ease-swift  symmetric         — hovers, colour and shadow changes
+       ease-spring slight overshoot  — emphasis on press/appear
+     -------------------------------------------------------------------- */
+  --ease-exit: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-swift: cubic-bezier(0.4, 0, 0.2, 1);
+  /* Overshoot kept modest — a hard bounce on small elements reads as a
+     stutter rather than as spring. */
+  --ease-spring: cubic-bezier(0.34, 1.3, 0.64, 1);
+
+  --duration-fast: 150ms; /* hover, focus, colour */
+  --duration-base: 280ms; /* drawers, view changes */
+  --duration-slow: 480ms; /* entrances */
+  --duration-slower: 700ms; /* chart growth, number count-up */
+
+  /* ---------- Named animations ------------------------------------------
+     Every entrance uses `both` so the element holds its start frame during
+     a stagger delay instead of flashing at full opacity first.
+     -------------------------------------------------------------------- */
+  --animate-fade: fade var(--duration-slow) var(--ease-exit) both;
+  --animate-rise: rise var(--duration-slow) var(--ease-exit) both;
+  --animate-rise-sm: rise-sm var(--duration-base) var(--ease-exit) both;
+  --animate-pop: pop var(--duration-slow) var(--ease-spring) both;
+  --animate-slide-in: slide-in var(--duration-base) var(--ease-exit) both;
+  --animate-grow: grow var(--duration-slower) var(--ease-exit) both;
+  --animate-draw: draw var(--duration-slower) var(--ease-swift) both;
+  /* Planet-orbit loader: a central dot with two satellites orbiting at
+     different speeds/directions. Speed/direction are set per ring inline. */
+  --animate-orbit-spin: orbit-spin 2s linear infinite;
+
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      translate: 0 14px;
+    }
+  }
+
+  @keyframes rise-sm {
+    from {
+      opacity: 0;
+      translate: 0 6px;
+    }
+  }
+
+  @keyframes pop {
+    from {
+      opacity: 0;
+      scale: 0.94;
+    }
+  }
+
+  @keyframes slide-in {
+    from {
+      opacity: 0;
+      translate: -10px 0;
+    }
+  }
+
+  /* Bars and other elements that expand from their own baseline. */
+  @keyframes grow {
+    from {
+      transform: scaleY(0);
+    }
+  }
+
+  /* Connector lines that appear to be drawn. Pairs with a dash array. */
+  @keyframes draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+
+  /* ---------- Login logo intro ------------------------------------------
+     Deliberately all finite, and timed to finish inside the motion gate's
+     window. A looping animation would live inside the frosted login card and
+     re-rasterise its backdrop blur every frame for as long as the page is
+     open. Delay/iteration/direction/fill are spelled out because in the
+     shorthand a bare second time value would be read as a delay.
+     -------------------------------------------------------------------- */
+  --animate-logo-in: logo-in 700ms var(--ease-spring) 0ms 1 normal both;
+  --animate-orbit-sweep: orbit-sweep 1100ms var(--ease-exit) 0ms 1 normal both;
+  --animate-ring-pulse: ring-pulse 550ms var(--ease-exit) 0ms 2 normal both;
+
+  /* Continuous logo motion. Safe to loop only because these touch nothing but
+     `rotate` and `opacity` and run on promoted layers (see the `gpu-layer`
+     utility) — the compositor moves them without repainting the frosted card,
+     so the backdrop blur is never re-rasterised.
+     `fill: none` matters: under prefers-reduced-motion the global override
+     forces iteration-count to 1, and these then settle back to their base
+     state (dot at top, halo at rest) instead of freezing mid-cycle. */
+  --animate-orbit-slow: orbit-loop 9s linear 0ms infinite normal none;
+  --animate-orbit-fast: orbit-loop 6s linear 0ms infinite reverse none;
+  --animate-breathe: breathe 3.6s var(--ease-swift) 0ms infinite alternate none;
+
+  @keyframes orbit-loop {
+    to {
+      rotate: 360deg;
+    }
+  }
+
+  /* Opacity only — scaling a blurred layer would force it to re-rasterise
+     every frame, which defeats the point of promoting it. */
+  @keyframes breathe {
+    from {
+      opacity: 0.16;
+    }
+    to {
+      opacity: 0.5;
+    }
+  }
+
+  @keyframes logo-in {
+    from {
+      opacity: 0;
+      scale: 0.45;
+      rotate: -40deg;
+    }
+  }
+
+  @keyframes orbit-sweep {
+    from {
+      rotate: -250deg;
+    }
+    to {
+      rotate: 0deg;
+    }
+  }
+
+  @keyframes ring-pulse {
+    from {
+      opacity: 0.5;
+      scale: 0.55;
+    }
+    to {
+      opacity: 0;
+      scale: 1.45;
+    }
+  }
+
+  @keyframes orbit-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}
+
+/* ============================================================================
+   3. Theme sets
+
+   Each block supplies the same ~20 base values; everything else derives.
+   `--canvas-*` are the page-background blooms, consumed by the `canvas`
+   utility in section 4.
+
+   Themes are selected with <html data-theme="…">. A small inline script in
+   index.html applies the stored choice before first paint to avoid a flash.
+   ========================================================================= */
+
+/* ---------- Komorebi — warm paper, emerald + gold (default, light) ------
+   The `orbit` id is kept: it's baked into the pre-paint script in index.html
+   and into the theme key already sitting in users' local storage. Only the
+   label in lib/themes.js is user-facing.
+   -------------------------------------------------------------------- */
+:root,
+[data-theme="orbit"] {
+  color-scheme: light;
+
+  --font-head:
+    "Space Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-body:
+    "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  --color-ink: #1c2a22;
+  --color-muted: #5e6a5f;
+
+  --color-accent: #0e8f6b;
+  --color-accent-strong: #0a6b50;
+  --color-accent-pale: #b7dccb;
+  --color-accent-2: #d9a94d;
+  --color-warn: #e8735a;
+  --color-info: #1c8fa0;
+
+  --color-glass: rgb(255 255 255 / 0.6);
+  --color-glass-border: rgb(255 255 255 / 0.75);
+  --color-sheen: rgb(255 255 255 / 0.5);
+  --color-field: rgb(255 255 255 / 0.7);
+  --color-scrim: rgb(28 42 34 / 0.35);
+  --color-surface: #fffdf8;
+  --color-shade: rgb(60 70 50 / 0.08);
+  --color-shade-strong: rgb(60 70 50 / 0.14);
+
+  /* Wordmark 3.3:1, ink 12.2:1, muted 4.6:1 against this. */
+  --color-brand-panel: #f1e7d0;
+
+  --canvas-base: #faf7f1;
+  --canvas-1: #d7eee1;
+  --canvas-2: #fbe8c6;
+  --canvas-3: #fad9ce;
+  --canvas-4: #cceae3;
+}
+
+/* ---------- Komorebi Dark — same hues, inverted ground (dark) ----------- */
+[data-theme="orbit-dark"] {
+  color-scheme: dark;
+
+  --font-head:
+    "Space Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-body:
+    "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  --color-ink: #eef3ef;
+  --color-muted: #a3aea4;
+
+  /* Lifted a step from the light theme to hold contrast on a dark ground. */
+  --color-accent: #16a97f;
+  --color-accent-strong: #0e8f6b;
+  --color-accent-pale: #6fae93;
+  --color-accent-2: #e3b75e;
+  --color-warn: #f08a70;
+  --color-info: #3aa9ba;
+
+  --color-glass: rgb(24 32 27 / 0.55);
+  --color-glass-border: rgb(255 255 255 / 0.1);
+  --color-sheen: rgb(255 255 255 / 0.07);
+  --color-field: rgb(255 255 255 / 0.06);
+  --color-scrim: rgb(8 12 9 / 0.55);
+  --color-surface: #1a211c;
+  --color-shade: rgb(0 0 0 / 0.35);
+  --color-shade-strong: rgb(0 0 0 / 0.5);
+
+  /* Wordmark 5.2:1, ink 14.0:1, muted 6.8:1 against this. */
+  --color-brand-panel: #1e251f;
+
+  --canvas-base: #101410;
+  --canvas-1: #123326;
+  --canvas-2: #3a2e12;
+  --canvas-3: #3a241c;
+  --canvas-4: #0e2e27;
+}
+
+/* ---------- Cyber — near-black, violet + magenta (dark) ----------------- */
+[data-theme="cyber"] {
+  color-scheme: dark;
+
+  --font-head:
+    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-body:
+    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  --color-ink: #f5f6fa;
+  --color-muted: #8d93ac;
+
+  --color-accent: #6e5bff;
+  --color-accent-strong: #5546d8;
+  --color-accent-pale: #9d8cff;
+  --color-accent-2: #ec4899;
+  --color-warn: #e8384f;
+  --color-info: #a855f7;
+
+  --color-glass: rgb(19 21 31 / 0.72);
+  --color-glass-border: rgb(140 130 255 / 0.16);
+  --color-sheen: rgb(255 255 255 / 0.06);
+  --color-field: rgb(24 26 39 / 0.9);
+  --color-scrim: rgb(5 6 12 / 0.6);
+  --color-surface: #161825;
+  --color-shade: rgb(0 0 0 / 0.4);
+  --color-shade-strong: rgb(110 91 255 / 0.22);
+
+  /* Wordmark 3.3:1, ink 13.8:1, muted 4.9:1 against this. */
+  --color-brand-panel: #242638;
+
+  --canvas-base: #0a0b12;
+  --canvas-1: #1b1748;
+  --canvas-2: #2a1240;
+  --canvas-3: #140f33;
+  --canvas-4: #101a3a;
+}
+
+/* ---------- Nocturne — deep navy, sky + indigo (dark) ------------------- */
+[data-theme="nocturne"] {
+  color-scheme: dark;
+
+  --font-head:
+    "Space Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-body:
+    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  --color-ink: #e8eef7;
+  --color-muted: #8e9bb3;
+
+  --color-accent: #38bdf8;
+  --color-accent-strong: #0284c7;
+  --color-accent-pale: #7dd3fc;
+  --color-accent-2: #818cf8;
+  --color-warn: #fb7185;
+  --color-info: #a78bfa;
+
+  --color-glass: rgb(17 24 39 / 0.6);
+  --color-glass-border: rgb(255 255 255 / 0.1);
+  --color-sheen: rgb(255 255 255 / 0.06);
+  --color-field: rgb(255 255 255 / 0.05);
+  --color-scrim: rgb(3 7 18 / 0.6);
+  --color-surface: #121a2b;
+  --color-shade: rgb(0 0 0 / 0.4);
+  --color-shade-strong: rgb(56 189 248 / 0.18);
+
+  /* Wordmark 6.5:1, ink 11.9:1, muted 4.9:1 against this. */
+  --color-brand-panel: #1f2c4a;
+
+  --canvas-base: #070b16;
+  --canvas-1: #0c2a46;
+  --canvas-2: #152454;
+  --canvas-3: #0b2f3f;
+  --canvas-4: #101b3d;
+}
+
+/* ---------- Midnight — blue-black, electric blue (dark) ----------------- */
+[data-theme="midnight"] {
+  color-scheme: dark;
+
+  --font-head:
+    "Space Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-body:
+    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  --color-ink: #e6edff;
+  --color-muted: #7f8bb0;
+
+  --color-accent: #3b82f6;
+  --color-accent-strong: #2563eb;
+  --color-accent-pale: #7da7fc;
+  --color-accent-2: #22d3ee;
+  --color-warn: #f43f5e;
+  --color-info: #60a5fa;
+
+  --color-glass: rgb(13 18 34 / 0.72);
+  --color-glass-border: rgb(59 130 246 / 0.18);
+  --color-sheen: rgb(255 255 255 / 0.05);
+  --color-field: rgb(13 18 34 / 0.9);
+  --color-scrim: rgb(2 4 10 / 0.65);
+  --color-surface: #0c1120;
+  --color-shade: rgb(0 0 0 / 0.45);
+  --color-shade-strong: rgb(59 130 246 / 0.2);
+
+  /* Wordmark 3.4:1, ink 13.6:1, muted 4.8:1 against this. */
+  --color-brand-panel: #16203a;
+
+  --canvas-base: #05070f;
+  --canvas-1: #0a1a3a;
+  --canvas-2: #0d1733;
+  --canvas-3: #081024;
+  --canvas-4: #0b1430;
+}
+
+/* ---------- Ember — sandstone, terracotta + amber (light) --------------- */
+[data-theme="ember"] {
+  color-scheme: light;
+
+  --font-head:
+    "Space Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-body:
+    "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  --color-ink: #2b2420;
+  --color-muted: #6f6259;
+
+  --color-accent: #c2410c;
+  --color-accent-strong: #9a3412;
+  --color-accent-pale: #f3c7a8;
+  --color-accent-2: #ca8a04;
+  --color-warn: #be123c;
+  --color-info: #0f766e;
+
+  --color-glass: rgb(255 255 255 / 0.62);
+  --color-glass-border: rgb(255 255 255 / 0.8);
+  --color-sheen: rgb(255 255 255 / 0.5);
+  --color-field: rgb(255 255 255 / 0.72);
+  --color-scrim: rgb(43 36 32 / 0.35);
+  --color-surface: #fffaf3;
+  --color-shade: rgb(80 60 45 / 0.1);
+  --color-shade-strong: rgb(80 60 45 / 0.16);
+
+  /* Wordmark 4.0:1, ink 11.9:1, muted 4.6:1 against this. */
+  --color-brand-panel: #f2e1c8;
+
+  --canvas-base: #fbf6ef;
+  --canvas-1: #fbe3cf;
+  --canvas-2: #f7e9c8;
+  --canvas-3: #fad8d2;
+  --canvas-4: #e9ead6;
+}
+
+/* ============================================================================
+   4. Utilities
+   ========================================================================= */
+
+/* ---------- Gradients ---------------------------------------------------
+   A gradient can't be a colour token, so these ship as utilities.
+   -------------------------------------------------------------------- */
+
+@utility bg-brand {
+  background-image: linear-gradient(
+    135deg,
+    var(--color-accent),
+    var(--color-accent-2)
+  );
+}
+
+@utility bg-brand-vertical {
+  background-image: linear-gradient(
+    180deg,
+    var(--color-accent-2),
+    var(--color-accent)
+  );
+}
+
+/* ---------- Frosted surface --------------------------------------------
+   Fill, blur, hairline and lift in one class. Used by the login card,
+   sidebar, top bar, stat tiles and panels.
+   -------------------------------------------------------------------- */
+
+@utility glass {
+  background-color: var(--color-glass);
+  backdrop-filter: blur(var(--blur-glass));
+  -webkit-backdrop-filter: blur(var(--blur-glass));
+  border: 1px solid var(--color-glass-border);
+  box-shadow: var(--shadow-glass);
+}
+
+/* ---------- Floating surface -------------------------------------------
+   For menus, popovers and anything that overlays arbitrary content. Opaque
+   on purpose — `glass` would let the content underneath bleed through, and
+   a blur can't fix it because the frosted ancestor is already a backdrop
+   root, so the popover's backdrop-filter never sees the page behind it.
+   -------------------------------------------------------------------- */
+
+@utility floating {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line-strong);
+  box-shadow: var(--shadow-lift);
+}
+
+/* ---------- Page canvas -------------------------------------------------
+   Four soft blooms over the theme's base colour, pinned so they don't
+   travel with scroll. Colours come from the active theme block.
+   -------------------------------------------------------------------- */
+
+@utility canvas {
+  background-color: var(--canvas-base);
+  background-image:
+    radial-gradient(circle at 12% 8%, var(--canvas-1) 0%, transparent 45%),
+    radial-gradient(circle at 88% 12%, var(--canvas-2) 0%, transparent 45%),
+    radial-gradient(circle at 20% 90%, var(--canvas-3) 0%, transparent 40%),
+    radial-gradient(circle at 85% 85%, var(--canvas-4) 0%, transparent 42%);
+  background-attachment: fixed;
+}
+
+@utility animate-surface-in {
+  animation: rise var(--duration-slow) var(--ease-exit) both;
+  will-change: opacity, translate;
+}
+
+/* ---------- Motion helpers ----------------------------------------------
+   Tailwind has no `--duration-*` theme namespace, so the duration tokens
+   are surfaced as named utilities here. That keeps components reading
+   `duration-fast` instead of `duration-[var(--duration-fast)]`.
+   -------------------------------------------------------------------- */
+
+@utility duration-fast {
+  transition-duration: var(--duration-fast);
+}
+
+@utility duration-base {
+  transition-duration: var(--duration-base);
+}
+
+@utility duration-slow {
+  transition-duration: var(--duration-slow);
+}
+
+@utility duration-slower {
+  transition-duration: var(--duration-slower);
+}
+
+/* The shared hover elevation. Apply as `hover:lift` alongside a transition,
+   e.g. `transition-[translate,box-shadow] duration-fast ease-swift hover:lift`. */
+@utility lift {
+  translate: 0 -3px;
+  box-shadow: var(--shadow-lift);
+}
+
+/* Promote an element to its own compositor layer. For continuously animating
+   decoration sitting inside a frosted surface: the compositor can then move or
+   fade it without repainting the parent, so the backdrop blur isn't recomputed
+   every frame. Only worth it for transform/opacity animations that genuinely
+   never stop — a permanent layer costs memory. */
+@utility gpu-layer {
+  will-change: transform, rotate, opacity;
+}
+
+/* Opt a subtree out of transitions — useful while a layout is settling. */
+@utility motion-none {
+  transition: none !important;
+  animation: none !important;
+}
+
+/* ---------- Scrollbars ---------------------------------------------------
+   Hide the bar, keep the scrolling. Needs all three declarations: the
+   standard property for Firefox, the pseudo-element for Chrome/Safari, and
+   the legacy property for old Edge.
+
+   Applied globally in the base layer below, so this utility is only needed
+   to hide a scrollbar on something the global rule can't reach. The paired
+   `scrollbar` utility puts it back.
+   -------------------------------------------------------------------- */
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Escape hatch — restores the native bar on one element. */
+@utility scrollbar {
+  scrollbar-width: thin;
+  -ms-overflow-style: auto;
+
+  &::-webkit-scrollbar {
+    display: block;
+    width: 8px;
+    height: 8px;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    border-radius: 99px;
+    background-color: var(--color-ink-dim);
+  }
+
+  &::-webkit-scrollbar-track {
+    background-color: transparent;
+  }
+}
+
+/* ============================================================================
+   5. Base layer
+   ========================================================================= */
+
+@layer base {
+  /* ---------- Hidden scrollbars ----------------------------------------
+     Every scroll container in the app hides its bar: the page, the sidebar,
+     the modal body, the horizontally scrolling tables and the capped panels.
+
+     Done globally rather than class-by-class so a new scroll area can't
+     reintroduce a stray bar, and because a bar appearing on only some of
+     these surfaces reads as a glitch against the frosted panels.
+
+     Scrolling itself is untouched — wheel, trackpad, touch, keyboard and
+     programmatic scrolling all still work. The affordance is carried by the
+     content being visibly cut off instead of by the bar. Add the
+     `scrollbar` utility to any element that needs the native bar back.
+     ------------------------------------------------------------------ */
+  *,
+  ::before,
+  ::after {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  *::-webkit-scrollbar {
+    display: none;
+  }
+
+  html {
+    height: 100%;
+    scroll-padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  body {
+    margin: 0;
+    min-height: 100%;
+    font-family: var(--font-body);
+    font-size: var(--text-base);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    /* Themes cross-fade rather than snapping when switched. */
+    transition:
+      color var(--duration-base) var(--ease-swift),
+      background-color var(--duration-base) var(--ease-swift);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-head);
+  }
+
+  /* ---------- Native select / option theming ---------------------------
+     The <select> control picks up `bg-field` from its class, but the native
+     dropdown popup (its <option> list) does not inherit it — browsers paint it
+     with the OS default (white), which clashes on the dark themes. Force the
+     popup, and the option rows, onto opaque theme colours so the dropdown
+     matches the rest of the UI in every theme. `color-scheme` (set per theme)
+     keeps the native arrow and highlight on the right side too. */
+  select {
+    color-scheme: inherit;
+  }
+
+  select option,
+  select optgroup {
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  /* Hairlines default to the theme line colour, not Tailwind's grey. */
+  *,
+  ::before,
+  ::after {
+    border-color: var(--color-line);
+  }
+
+  /* Keyboard focus is always the brand accent. */
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  ::placeholder {
+    color: var(--color-muted);
+  }
+
+  /* Interactive surfaces settle instead of snapping. Components can still
+     override the property list or timing where they need something else. */
+  button,
+  a,
+  input,
+  select,
+  summary {
+    transition:
+      color var(--duration-fast) var(--ease-swift),
+      background-color var(--duration-fast) var(--ease-swift),
+      border-color var(--duration-fast) var(--ease-swift),
+      box-shadow var(--duration-fast) var(--ease-swift),
+      outline-color var(--duration-fast) var(--ease-swift);
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/* ---------- Frost gating -------------------------------------------------
+   Suspend the backdrop blur while anything is animating.
+
+   Measured with the same build and only `backdrop-filter` toggled, on a
+   software rasteriser (SwiftShader — no GPU, which is also the common case
+   on Linux without working drivers):
+
+       blur on   25 fps,  33ms median frame,  39 dropped
+       blur off  60 fps,  17ms median frame,   0 dropped
+
+   Blur raster was the entire cost: the main thread was 99.9% idle over the
+   same window, with 1.4ms of script and zero layout or style recalculation.
+   So this is not a JavaScript problem and no amount of re-timing the
+   animations would have fixed it.
+
+   A backdrop-filter re-rasterises whenever its backdrop changes, so every
+   frame of every transition pays for it. The surfaces are translucent on
+   their own, so dropping the blur mid-motion is barely perceptible against
+   this soft gradient canvas — and it returns the moment things settle.
+
+   `html[data-motion="running"]` is set by useMotionGate for the length of
+   the entrance choreography.
+   -------------------------------------------------------------------- */
+[data-motion="running"] .glass {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* ---------- Theme cross-fade -------------------------------------------
+   Surfaces ease between palettes on switch. Scoped to the frosted and
+   canvas classes so it doesn't add transitions to everything.
+   -------------------------------------------------------------------- */
+.canvas,
+.glass {
+  transition:
+    background-color var(--duration-base) var(--ease-swift),
+    border-color var(--duration-base) var(--ease-swift),
+    box-shadow var(--duration-base) var(--ease-swift);
+}
+
+/* ---------- Hierarchy connectors ---------------------------------------
+   The branch lines in the access-hierarchy diagram:
+
+         [ parent ]
+              │
+      ┌───────┼───────┐
+      │       │       │
+    [ a ]   [ b ]   [ c ]
+
+   These can't be utilities on the nodes, because which lines a node draws
+   depends on its position among its siblings — the first node draws only
+   the right half of the rail, the last only the left half, and a lone
+   child draws just the drop. That's `:first-child` / `:last-child` work,
+   which a utility class applied to the node can't know about.
+
+   How it adds up for one node:
+     ::before   left half of the rail
+     ::after    right half of the rail, plus the drop into the node
+                (its `border-left` sits exactly on the node's centre)
+
+   So the ends and corners are handled by removing or re-adding borders:
+   `--line-strong` keeps them in step with the theme.
+   -------------------------------------------------------------------- */
+
+/* Row of siblings. They must be this element's only children for the
+   position-based rules below to line up. */
+.hier-row {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.hier-branch {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 1.75rem;
+}
+
+.hier-branch::before,
+.hier-branch::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 50%;
+  width: 50%;
+  height: 1.75rem;
+  border-top: 1.5px solid var(--color-line-strong);
+}
+
+/* The right half also carries the drop, via its left border on centre. */
+.hier-branch::after {
+  right: auto;
+  left: 50%;
+  border-left: 1.5px solid var(--color-line-strong);
+}
+
+/* Nothing sits outside the first and last nodes, so those rail halves go. */
+.hier-branch:first-child::before,
+.hier-branch:last-child::after {
+  border: 0 none;
+}
+
+/* Rail turning down into the last node — the ┐ corner. With the rule above
+   having cleared ::after, this border-right becomes that node's drop. */
+.hier-branch:last-child::before {
+  border-right: 1.5px solid var(--color-line-strong);
+  border-top-right-radius: 7px;
+}
+
+/* The ┌ corner into the first node. */
+.hier-branch:first-child::after {
+  border-top-left-radius: 7px;
+}
+
+/* An only child is both first and last: ::after is cleared and ::before
+   keeps just its border-right, leaving a single straight drop. */
+
+/* Drop from a parent node into its row of children. */
+.hier-stem {
+  position: relative;
+  padding-bottom: 1.75rem;
+}
+
+.hier-stem::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 0;
+  height: 1.75rem;
+  border-left: 1.5px solid var(--color-line-strong);
+}
+
+/* ============================================================================
+   6. Reduced motion
+   Animations are collapsed rather than removed so anything relying on an
+   animation's end state still lands correctly — `animation: … both`
+   entrances would otherwise stay at opacity 0.
+   ========================================================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+}

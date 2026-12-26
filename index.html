@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="apple-touch-icon" href="/favicon.svg" />
+  <meta name="theme-color" content="#0e8f6b" />
+  <!-- Fonts are requested from index.css; warming the connections here
+         removes the DNS/TLS round trip from the critical path. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>KOMOREBI® ERM — Enterprise Risk Management</title>
+
+  <!-- Applies the stored theme before first paint, so there's no flash of the
+       default palette. The key must match STORAGE_KEY in src/lib/themes.js. -->
+  <script>
+    (function () {
+      var ids = ['orbit', 'orbit-dark', 'midnight', 'ember'];
+      var stored;
+      try { stored = localStorage.getItem('orbit:theme'); } catch (e) { }
+      var dark = matchMedia('(prefers-color-scheme: dark)').matches;
+      document.documentElement.dataset.theme =
+        ids.indexOf(stored) > -1 ? stored : (dark ? 'orbit-dark' : 'orbit');
+    })();
+  </script>
+</head>
+
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/main.jsx"></script>
+</body>
+
+</html>

@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.log
+*.zip
+src/db/seed.backup*
+src/db/seed.before*
+src/db/seed.full-backup*

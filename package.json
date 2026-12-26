@@ -1,0 +1,30 @@
+{
+  "name": "komorebi",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=20.19 || >=22.12"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "poll:cancellations": "node scripts/poll-cancellations.mjs",
+    "verify": "node scripts/verify/run.mjs",
+    "seed": "python3 scripts/verify/gen-seed.py",
+    "verify:browser": "node scripts/verify/browser.mjs",
+    "shoot": "node scripts/verify/shoot.mjs"
+  },
+  "dependencies": {
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "recharts": "^3.10.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.3",
+    "@vitejs/plugin-react": "6.1.1",
+    "tailwindcss": "4.3.3",
+    "vite": "8.3.2"
+  }
+}

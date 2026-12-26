@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!--
+    Favicon version of the KOMOREBI mark. Colours are baked in rather than
+    inherited, because a favicon renders outside the page and sees none of the
+    app's CSS variables. Uses the default emerald/gold brand pairing.
+  -->
+  <defs>
+    <linearGradient id="f-g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0e8f6b"/>
+      <stop offset="1" stop-color="#d9a94d"/>
+    </linearGradient>
+  </defs>
+  <rect width="48" height="48" rx="13" fill="url(#f-g)"/>
+  <circle cx="24" cy="25" r="9.5" fill="#fff" opacity="0.92"/>
+  <path fill="url(#f-g)" d="M24 7c5.4 3.1 8.2 7.6 8.2 13.2 0 1.9-.4 3.7-1.1 5.3C27.6 23.8 25.2 20 24 15.3 22.8 20 20.4 23.8 16.9 25.5c-.7-1.6-1.1-3.4-1.1-5.3C15.8 14.6 18.6 10.1 24 7z"/>
+  <g stroke="#fff" stroke-width="2.1" stroke-linecap="round" opacity="0.85">
+    <path d="M17 36l-2.2 3.4"/>
+    <path d="M24 37.5v4"/>
+    <path d="M31 36l2.2 3.4"/>
+  </g>
+</svg>
