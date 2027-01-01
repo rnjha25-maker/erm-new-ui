@@ -1,3 +1,4 @@
+import { getToken, USE_API } from '../api'
 import { useErm } from '../context/ErmContext'
 import { SCOPE_LABELS, canReach, unreachableReason } from '../lib/access'
 import { LEVELS, LIFECYCLE } from '../lib/hierarchy'
@@ -47,6 +48,7 @@ const ICONS = {
  */
 export default function AccessHierarchy({ onNavigate }) {
   const { session, scoped, all } = useErm()
+  const live = USE_API && Boolean(getToken())
 
   return (
     <div className="flex flex-col items-center px-2">
@@ -80,6 +82,7 @@ export default function AccessHierarchy({ onNavigate }) {
               Icon={Icon}
               index={i}
               allowed={allowed}
+              live={live}
               total={total}
               visible={visible}
               reason={unreachableReason(session, level)}
@@ -223,7 +226,7 @@ const SCOPE_KEYS = {
   },
 }
 
-function Rung({ level, Icon, index, allowed, total, visible, reason, onNavigate }) {
+function Rung({ level, Icon, index, allowed, total, visible, reason, onNavigate, live }) {
   const body = (
     <>
       <span
@@ -245,12 +248,12 @@ function Rung({ level, Icon, index, allowed, total, visible, reason, onNavigate 
         </span>
       </span>
 
-      <span className="shrink-0 text-right">
+      {!live && <span className="shrink-0 text-right">
         <span className="font-head block text-lg font-bold tabular-nums">{visible}</span>
         <span className="block text-2xs text-muted tabular-nums">
           of {total} in scope
         </span>
-      </span>
+      </span>}
     </>
   )
 

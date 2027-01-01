@@ -1,0 +1,10 @@
+.git
+node_modules
+dist
+.env
+.env.*
+*.log
+*.zip
+src/db/seed.backup*
+src/db/seed.before*
+src/db/seed.full-backup*

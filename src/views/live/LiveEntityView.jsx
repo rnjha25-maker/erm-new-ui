@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Badge from '../../components/Badge'
 import Button from '../../components/Button'
 import ConfirmDialog from '../../components/ConfirmDialog'
@@ -8,7 +8,7 @@ import Modal from '../../components/Modal'
 import PageHeading from '../../components/PageHeading'
 import Panel from '../../components/Panel'
 import { AlertIcon, PencilIcon, PlusIcon, TrashIcon } from '../../components/icons'
-import { ApiError } from '../../api'
+import { ApiError, inBackground } from '../../api'
 import { filterByText } from '../../lib/search'
 import { validateForm } from '../../lib/validation'
 
@@ -56,24 +56,31 @@ export default function LiveEntityView({ config, ctx = {}, query = '' }) {
 
   /* --------------------------------------------------------------- load */
 
+  const latest = useRef({ config, ctx })
+  latest.current = { config, ctx }
+  const request = useRef(0)
+  const scopeKey = JSON.stringify(ctx)
   const load = useCallback(async () => {
+    const sequence = ++request.current
+    const { config: current, ctx: scope } = latest.current
     setLoading(true)
     setLoadError(null)
     try {
-      const data = await config.list(ctx)
-      const list = config.unwrap ? config.unwrap(data) : Array.isArray(data) ? data : []
+      const data = await inBackground(() => current.list(scope))
+      if (sequence !== request.current) return
+      const list = current.unwrap ? current.unwrap(data) : Array.isArray(data) ? data : []
       setRows(Array.isArray(list) ? list : [])
     } catch (err) {
-      setLoadError(err instanceof ApiError ? err.message : `Could not load ${config.title.toLowerCase()}.`)
+      if (sequence !== request.current) return
+      setRows([])
+      setLoadError(err instanceof ApiError ? err.message : 'Could not load ' + current.title.toLowerCase() + '.')
     } finally {
-      setLoading(false)
+      if (sequence === request.current) setLoading(false)
     }
-    // ctx values are primitives; stringify to keep the dep stable.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [config, JSON.stringify(ctx)])
-
+  }, [scopeKey])
   useEffect(() => {
     load()
+    return () => { request.current += 1 }
   }, [load])
 
   const visible = useMemo(

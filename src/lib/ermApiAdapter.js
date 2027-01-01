@@ -973,30 +973,28 @@ export function flattenRecord(record) {
 }
 
 /** Pull the id off a record (the `id` / `None` entry, or a flat `id`/`riskId`). */
-export function recordId(record) {
+export function recordId(record, preferredField) {
+  if (!record) return null
   if (isFieldArray(record)) {
-    const idEntry = record.find((e) => {
-      const n = normKey(e.fieldName);
-      return n === "id" || n === "esclationid" || n === "escalationid";
-    });
-    return idEntry?.value ?? null;
+    const names = [preferredField, 'id', 'esclationId', 'escalationId']
+      .filter(Boolean).map(normKey)
+    for (const name of names) {
+      const entry = record.find((e) => normKey(e.fieldName) === name)
+      if (entry?.value != null) return entry.value
+    }
+    return null
   }
-  return (
-    record?.riskId ??
-    record?.id ??
-    record?.kpaKpiReviewId ??
-    record?.kriId ??
-    record?.kpiId ??
-    record?.controlId ??
-    record?.assessmentId ??
-    record?.riskReviewId ??
-    record?.riskResponseTreatmentId ??
-    record?.maturityId ??
-    record?.esclationId ??
-    record?.escalationId ??
-    record?.riskIdPk ??
-    null
-  );
+
+  // List responses contain foreign riskId values alongside the record's own ID.
+  // Use the category's identity when available, including the control DTO alias.
+  const aliases = preferredField === 'controlId' ? ['riskControlId'] : []
+  for (const key of [preferredField, ...aliases, 'id', 'riskControlId',
+    'riskResponseTreatmentId', 'riskReviewId', 'assessmentId', 'kpaKpiReviewId',
+    'kriId', 'kpiId', 'controlId', 'maturityId', 'esclationId', 'escalationId',
+    'riskIdPk', 'riskId']) {
+    if (key && record[key] != null) return record[key]
+  }
+  return null
 }
 
 /* ===========================================================================
@@ -1044,14 +1042,14 @@ export const CATEGORY_ENDPOINTS = {
     list: "getAllRiskControls",
     save: "saveRiskControl",
     remove: "deleteRiskControl",
-    idField: "controlId",
+    idField: "riskControlId",
     listParams: { page: 0, size: 10 },
   },
   "risk control": {
     list: "getAllRiskControls",
     save: "saveRiskControl",
     remove: "deleteRiskControl",
-    idField: "controlId",
+    idField: "riskControlId",
     listParams: { page: 0, size: 10 },
   },
   "risk review & evaluation": {

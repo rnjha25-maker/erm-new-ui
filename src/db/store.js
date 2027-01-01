@@ -72,6 +72,11 @@ export function loadDb() {
       ...parsed,
       meta: base.meta,
       permissions: base.permissions,
+      roles: (parsed.roles ?? base.roles).map(role =>
+        role.code === 'SUPER_ADMIN'
+          ? { ...role, permissions: base.roles.find(r => r.code === 'SUPER_ADMIN')?.permissions ?? [] }
+          : role
+      ),
     });
   } catch {
     // Blocked storage, or corrupt JSON — the seed is always a safe fallback.

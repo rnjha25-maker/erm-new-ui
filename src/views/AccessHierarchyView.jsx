@@ -1,3 +1,6 @@
+import LiveOrgTree from '../components/LiveOrgTree'
+import { getToken, USE_API } from '../api'
+import { useProfile } from '../hooks/useProfile'
 import AccessGovernance from '../components/AccessGovernance'
 import AccessHierarchy, { LifecycleFlow, ScopedOrgTree } from '../components/AccessHierarchy'
 import Badge from '../components/Badge'
@@ -23,6 +26,8 @@ import { PAGES, lettersFor } from '../lib/rram'
  */
 export default function AccessHierarchyView({ onNavigate }) {
   const { session, db } = useErm()
+  const profile = useProfile()
+  const live = USE_API && Boolean(getToken())
 
   const held = session.permissions
   const role = session.role
@@ -51,7 +56,7 @@ export default function AccessHierarchyView({ onNavigate }) {
             index={1}
             bodyClassName="px-2 py-3"
           >
-            <ScopedOrgTree />
+            {live ? <LiveOrgTree /> : <ScopedOrgTree />}
           </Panel>
 
           <Panel
@@ -67,18 +72,18 @@ export default function AccessHierarchyView({ onNavigate }) {
         <div className="grid gap-4">
           <Panel
             title="Your position"
-            hint={`${role?.name ?? '—'} · ${SCOPE_LABELS[session.scope.type]}`}
+            hint={live ? (profile?.isSuperAdmin ? 'Platform' : 'Current account') : `${role?.name ?? '—'} · ${SCOPE_LABELS[session.scope.type]}`}
             index={3}
           >
             <dl className="m-0 grid gap-2.5">
               {[
-                ['Role', role?.name ?? '—'],
-                ['Scope type', SCOPE_LABELS[session.scope.type]],
-                ['Boundary', session.scope.boundary],
-                ['Resolved to', session.scope.label],
+                ['Role', live ? (profile?.isSuperAdmin ? 'Super Admin' : profile?.roles?.[0]?.name ?? '—') : role?.name ?? '—'],
+                ['Scope type', live ? (profile?.isSuperAdmin ? 'Platform' : 'Account scope') : SCOPE_LABELS[session.scope.type]],
+                ['Boundary', live ? 'Enforced by the backend for the signed-in account' : session.scope.boundary],
+                ['Resolved to', live ? (profile?.isSuperAdmin ? 'Platform' : 'Current account scope') : session.scope.label],
                 [
                   'Rights held',
-                  `${held.size} of ${db.permissions.length} across ${PAGES.length} pages`,
+                  live ? 'See account permissions' : `${held.size} of ${db.permissions.length} across ${PAGES.length} pages`,
                 ],
               ].map(([term, value]) => (
                 <div
@@ -101,7 +106,16 @@ export default function AccessHierarchyView({ onNavigate }) {
           </Panel>
 
           <Panel title="Your page rights" hint="BRD §4.4" index={4} bodyClassName="overflow-x-auto">
-            <ul className="m-0 grid list-none gap-1 p-0">
+            {live ? (
+              <div className="grid gap-2">
+                {profile?.roles?.length ? profile.roles.map((r, i) => <div key={r.roleId ?? i}>
+                  <strong>{r.name}</strong>
+                  {r.rights.map(right => <p key={right.rightId} className="text-xs text-muted">
+                    {right.name} · {['view','create','update','delete','export','print','approve','reject','cancel'].filter(k => right[k]).join(', ') || 'No actions'}
+                  </p>)}
+                </div>) : <p className="text-sm text-muted">No explicit role rights were included in this session.</p>}
+              </div>
+            ) : <ul className="m-0 grid list-none gap-1 p-0">
               {PAGES.map((page) => {
                 const letters = lettersFor([...held], page.id)
 
@@ -133,13 +147,13 @@ export default function AccessHierarchyView({ onNavigate }) {
                   </li>
                 )
               })}
-            </ul>
+            </ul>}
 
-            <p className="mt-3 text-xs text-muted">
+            {!live && <p className="mt-3 text-xs text-muted">
               V view · C create · E edit · D delete · S submit · A approve · X export · M manage.
               Filled squares are rights your role grants at your scope, after any individual grant
               or deny.
-            </p>
+            </p>}
           </Panel>
         </div>
       </div>
@@ -197,7 +211,7 @@ export default function AccessHierarchyView({ onNavigate }) {
         </p>
       </Panel>
 
-      <Panel
+      {!live && <Panel
         title="Access governance"
         hint="RRAM §G17 — access KPIs over live data"
         index={7}
@@ -209,7 +223,7 @@ export default function AccessHierarchyView({ onNavigate }) {
           actually present: how many sit at each privilege tier, who holds more than one role,
           which access reviews are overdue, and any segregation-of-duty exceptions.
         </p>
-      </Panel>
+      </Panel>}
     </>
   )
 }

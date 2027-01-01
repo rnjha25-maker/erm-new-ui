@@ -1,4 +1,8 @@
 import { useEffect, useState } from 'react'
+import Button from '../../components/Button'
+import { useErm } from '../../context/ErmContext'
+import { canReach } from '../../lib/access'
+import { findNavItem } from '../../lib/navigation'
 import Badge from '../../components/Badge'
 import EmptyState from '../../components/EmptyState'
 import Panel from '../../components/Panel'
@@ -215,7 +219,7 @@ export function BranchView({ query = '', onNavigate }) {
   }
 
   return (
-    <Scoped need="company" scope={scope} setScope={setScope} ready={companyId} label="company">
+    <Scoped onNavigate={onNavigate} next="live-companies" nextLabel="Create a company" need="company" scope={scope} setScope={setScope} ready={companyId} label="company">
       <LiveEntityView config={config} ctx={scope} query={query} />
     </Scoped>
   )
@@ -310,7 +314,7 @@ export function DepartmentView({ query = '', onNavigate }) {
   // Departments need company + branch to create (payload requires branchId),
   // but the list is org-wide — so require org+branch before showing.
   return (
-    <Scoped need="branch" scope={scope} setScope={setScope} ready={organizationId && branchId} label="branch">
+    <Scoped onNavigate={onNavigate} next="live-branches" nextLabel="Create a branch" need="branch" scope={scope} setScope={setScope} ready={organizationId && branchId} label="branch">
       <LiveEntityView config={config} ctx={scope} query={query} />
     </Scoped>
   )
@@ -413,6 +417,7 @@ export function SegmentView({ query = '', onNavigate }) {
   // department (organization → company → branch → department).
   return (
     <Scoped
+      onNavigate={onNavigate} next="live-departments" nextLabel="Create a department"
       need="department"
       scope={scope}
       setScope={setScope}
@@ -426,7 +431,7 @@ export function SegmentView({ query = '', onNavigate }) {
 
 /* ------------------------------------------------------ Business Vertical */
 
-export function VerticalView({ query = '' }) {
+export function VerticalView({ query = '', onNavigate }) {
   const [scope, setScope] = useState({ organizationId: '', companyId: '', branchId: '' })
   const { companyId } = scope
 
@@ -533,6 +538,7 @@ export function VerticalView({ query = '' }) {
   // down: organization → company → branch → department → business segment.
   return (
     <Scoped
+      onNavigate={onNavigate} next="live-segments" nextLabel="Create a business segment"
       need="segment"
       scope={scope}
       setScope={setScope}
@@ -546,7 +552,15 @@ export function VerticalView({ query = '' }) {
 
 /* --------------------------------------------------------------- shared */
 
-function Scoped({ need, scope, setScope, ready, label, children }) {
+function Scoped({ need, scope, setScope, ready, label, children, onNavigate, next, nextLabel }) {
+  const { session } = useErm()
+  const parent = !scope.organizationId ? ['organizations', 'Open organizations']
+    : !scope.companyId ? ['live-companies', 'Open companies']
+    : !scope.branchId ? ['live-branches', 'Open branches']
+    : !scope.departmentId ? ['live-departments', 'Open departments']
+    : ['live-segments', 'Open business segments']
+  const target = findNavItem(parent[0])
+  const canNavigate = target && canReach(session, target)
   const hint =
     label === 'segment'
       ? 'an organization, company, branch, department and business segment'
@@ -563,8 +577,13 @@ function Scoped({ need, scope, setScope, ready, label, children }) {
       {ready ? (
         children
       ) : (
-        <Panel title="Select a scope" index={1}>
-          <EmptyState>Pick {hint} above to continue.</EmptyState>
+        <Panel title="Select a scope" index={1} action={
+          <Button variant="primary" disabled>New {need === 'company' ? 'branch' : need === 'branch' ? 'department' : need === 'department' ? 'business segment' : 'business vertical'}</Button>
+        }>
+          <EmptyState>Pick {hint} above to continue. If a parent has not been created yet, complete the previous setup step first.</EmptyState>
+          {canNavigate && onNavigate && <div className="mt-3 flex justify-center">
+            <Button variant="ghost" onClick={() => onNavigate(parent[0])}>{parent[1]}</Button>
+          </div>}
         </Panel>
       )}
     </>

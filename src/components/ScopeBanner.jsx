@@ -1,3 +1,5 @@
+import { getToken, USE_API } from '../api'
+import { useProfile } from '../hooks/useProfile'
 import { useErm } from '../context/ErmContext'
 import { useLiveScope } from '../hooks/useLiveScope'
 import { SCOPE } from '../lib/access'
@@ -28,6 +30,8 @@ export default function ScopeBanner({ module, index = 0 }) {
   const { session, all, rows } = useErm()
   // Live session: show the real company / org name, not the seed one.
   const liveScope = useLiveScope()
+  const profile = useProfile()
+  const live = USE_API && Boolean(getToken())
   if (!session) return null
 
   const { role, scope } = session
@@ -44,16 +48,16 @@ export default function ScopeBanner({ module, index = 0 }) {
       <span className="flex items-center gap-2">
         <LockIcon className="size-3.5 shrink-0 text-muted" />
         <span className="text-xs text-muted">Role</span>
-        <Badge tone="accent">{role?.name ?? 'No role'}</Badge>
+        <Badge tone="accent">{live ? (profile?.isSuperAdmin ? 'Super Admin' : profile?.roles?.[0]?.name ?? 'Account role') : role?.name ?? 'No role'}</Badge>
       </span>
 
       <span className="flex items-center gap-2">
         <ShieldIcon className="size-3.5 shrink-0 text-muted" />
         <span className="text-xs text-muted">Scope</span>
         <Badge tone={SCOPE_TONE[scope.type] ?? 'neutral'}>
-          {(liveScope.live && liveScope.label) || scope.label}
+          {live ? (profile?.isSuperAdmin ? 'Platform' : liveScope.label ?? 'Current account scope') : scope.label}
         </Badge>
-        <span className="text-xs text-muted max-lg:sr-only">{scope.boundary}</span>
+        <span className="text-xs text-muted max-lg:sr-only">{live ? 'Access is restricted to your assigned scope' : scope.boundary}</span>
       </span>
 
       {module && (

@@ -1,0 +1,100 @@
+name: ERM React UI
+
+on:
+  push:
+    branches: [master, 'release/**']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Roll out the published image to EKS
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: erm-ui-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Build production container
+        run: docker build --build-arg VITE_API_BASE_URL=/backend --build-arg VITE_USE_API=true -t erm-ui:validation .
+
+  publish:
+    if: >-
+      github.ref_type == 'branch' &&
+      vars.AWS_BUILD_ROLE_ARN != '' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/')))
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      image: ${{ steps.image.outputs.image }}
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION || 'ap-south-1' }}
+      ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY || 'erm/erm-react-ui' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_BUILD_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Build and push immutable image
+        id: image
+        shell: bash
+        run: |
+          set -euo pipefail
+          account=$(aws sts get-caller-identity --query Account --output text)
+          registry="$account.dkr.ecr.$AWS_REGION.amazonaws.com"
+          image="$registry/$ECR_REPOSITORY:sha-$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$registry"
+          docker build --build-arg VITE_API_BASE_URL=/backend --build-arg VITE_USE_API=true -t "$image" .
+          docker push "$image"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.deploy) ||
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/') &&
+      vars.ENABLE_RELEASE_DEPLOY == 'true')
+    needs: publish
+    runs-on: [self-hosted, linux, erm-eks]
+    environment: erm-deployment
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: erm-eks-ui-rollout
+      cancel-in-progress: false
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION || 'ap-south-1' }}
+      EKS_CLUSTER: ${{ vars.EKS_CLUSTER || 'erm-eks' }}
+      IMAGE: ${{ needs.publish.outputs.image }}
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Roll out React UI
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$IMAGE"
+          aws eks update-kubeconfig --region "$AWS_REGION" --name "$EKS_CLUSTER"
+          kubectl -n erm set image deployment/erm-react-ui ui="$IMAGE"
+          kubectl -n erm rollout status deployment/erm-react-ui --timeout=300s

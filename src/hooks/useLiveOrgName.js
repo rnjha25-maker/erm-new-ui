@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getToken, organizationApi, ApiError } from '../api'
+import { getToken, organizationApi, ApiError, inBackground } from '../api'
 import { useProfile } from './useProfile'
 
 /**
@@ -35,8 +35,7 @@ export function useLiveOrgName() {
       return
     }
     let cancelled = false
-    organizationApi
-      .getOrganizationById(orgId)
+    inBackground(() => organizationApi.getOrganizationById(orgId))
       .then((data) => {
         const resolved = data?.name ?? data?.organizationName ?? null
         if (resolved) cache.set(orgId, resolved)

@@ -262,7 +262,9 @@ export function isSuperAdminUser(currentUser) {
   // 3) No role hint at all → the platform Super Admin is the only account the
   //    backend issues with no role whatsoever. (An Org Admin always carries an
   //    "orgAdmin" marker, so it was already rejected above.)
-  return hints.length === 0;
+  return hints.length === 0 &&
+    currentUser.companyId != null && Number(currentUser.companyId) === -1 &&
+    (currentUser.orgId == null || Number(currentUser.orgId) <= 0);
 }
 
 /** How many rights across all roles grant at least one action. */

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { companyApi, getToken } from '../api'
+import { companyApi, getToken, inBackground } from '../api'
 import { useLiveOrgName } from './useLiveOrgName'
 import { useProfile } from './useProfile'
 
@@ -44,8 +44,7 @@ export function useLiveScope() {
       return undefined
     }
     let cancelled = false
-    companyApi
-      .getCompanyByIdOrg(companyId)
+    inBackground(() => companyApi.getCompanyByIdOrg(companyId))
       .then((c) => {
         const name = c?.companyName ?? c?.name ?? null
         if (name) companyCache.set(companyId, name)

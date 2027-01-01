@@ -478,7 +478,7 @@ export default function ErmApiRecordsView({ query = '' }) {
         fallbackSearch.current = ''
       }
     }
-    const inList = records.find((r) => String(recordId(r)) === focusId)
+    const inList = records.find((r) => String(recordId(r, endpoints?.idField)) === focusId)
     if (inList) {
       setFocusRecord(inList)
       return undefined
@@ -794,7 +794,7 @@ export default function ErmApiRecordsView({ query = '' }) {
     setSaving(true)
     setFormError(null)
     try {
-      const id = editing?.record ? recordId(editing.record) : 0
+      const id = editing?.record ? recordId(editing.record, endpoints?.idField) : 0
       // Safety net: re-apply §2 auto-calc on the final values so the payload
       // always carries consistent derived fields, even if the form skipped a
       // recompute.
@@ -903,7 +903,7 @@ export default function ErmApiRecordsView({ query = '' }) {
   }
 
   async function handleDelete() {
-    const id = recordId(deleting)
+    const id = recordId(deleting, endpoints?.idField)
     if (id == null || !endpoints?.remove) {
       setDeleting(null)
       return
@@ -923,7 +923,7 @@ export default function ErmApiRecordsView({ query = '' }) {
     }
   }
 
-  const nameOf = (row) => (row ? (cellValue(row, columns[0]?.key) ?? recordId(row) ?? '') : '')
+  const nameOf = (row) => (row ? (cellValue(row, columns[0]?.key) ?? recordId(row, endpoints?.idField) ?? '') : '')
 
   /* -------------------------------------------------------------- render */
 
@@ -1111,7 +1111,7 @@ export default function ErmApiRecordsView({ query = '' }) {
                 columns={tableColumns}
                 onReorder={moveColumn}
                 rows={shownRecords}
-                rowKey={(row) => recordId(row) ?? JSON.stringify(row).slice(0, 24)}
+                rowKey={(row) => recordId(row, endpoints?.idField) ?? JSON.stringify(row).slice(0, 24)}
                 caption={`${category.categoryName} records`}
                 empty={
                   needle
@@ -1296,7 +1296,7 @@ export default function ErmApiRecordsView({ query = '' }) {
               />
             ) : (
               <ErmApiForm
-                key={`${category?.id ?? 'cat'}:${editing.record ? recordId(editing.record) : 'new'}`}
+                key={`${category?.id ?? 'cat'}:${editing.record ? recordId(editing.record, endpoints?.idField) : 'new'}`}
                 schema={schema}
                 record={editing.record ? recordToValues(editing.record, schema) : null}
                 categoryName={category?.categoryName}
