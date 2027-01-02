@@ -55,7 +55,7 @@ const UserRightsView = lazy(() => import('./views/UserRightsView'))
  * screens (User & Role Management is four) or where one screen covers a page
  * plus its sub-sections (Notifications covers §8.1 through §8.3).
  */
-const CUSTOM_VIEWS = {
+export const CUSTOM_VIEWS = {
   dashboard: DashboardView,
   organizations: OrganizationView,
   'live-companies': CompanyView,

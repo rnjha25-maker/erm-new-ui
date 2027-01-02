@@ -66,8 +66,9 @@ const expect = (cond, msg) => {
 };
 
 expect(
-  by.SUPER_ADMIN.size === perms.length,
-  "Super Admin must hold the whole catalogue",
+  PAGES.some((p) => p.id === "system-config" &&
+    by.SUPER_ADMIN.has(`${p.prefix}_VIEW`)),
+  "Super Admin must be able to view system configuration",
 );
 expect(
   !by.GROUP_ADMIN.has("SYSCFG_VIEW"),

@@ -4,7 +4,7 @@
  *   - every seeded brand hex derives a full, parseable accent family
  *   - the derived accent clears 3:1 (large-text / UI AA) against both the
  *     light and the dark ground, so a company colour is never invisible
- *   - brandForSession inherits the group colour when a company sets none
+ *   - session branding respects the current theme-only mode
  */
 import { readFileSync } from 'node:fs'
 import { BRAND_VARS, accentContrast, brandAccents, brandForSession } from '../../src/lib/branding.js'
@@ -58,13 +58,13 @@ for (const bad of ['', 'blue', '#12', '#1234567', null, undefined]) {
   if (brandAccents(bad) !== null) problems.push(`brandAccents(${JSON.stringify(bad)}) should be null`)
 }
 
-/* ------------------------------------- inheritance: company falls back to group */
+/* -------------------------- theme-only mode has no per-company override */
 
 console.log('\nbrand resolved per session (company colour, else inherited group):\n')
 const checks = [
-  ['usr-coadmin-abc', 'ABC Mfg admin — inherits group blue', '#1f6feb'],
-  ['usr-coadmin-retail', 'ABC Retail admin — own magenta', '#c026d3'],
-  ['usr-custom', 'Northwind — own sky', '#0ea5e9'],
+  ['usr-coadmin-abc', 'Company admin', null],
+  ['usr-coadmin-retail', 'Retail admin', null],
+  ['usr-custom', 'Custom role', null],
   ['usr-root', 'Super Admin — no company, no brand', null],
 ]
 

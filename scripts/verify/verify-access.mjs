@@ -11,6 +11,7 @@ import {
   scopeRows,
 } from "../../src/lib/access.js";
 import { MODULES } from "../../src/lib/modules.js";
+import { CUSTOM_VIEWS } from "../../src/App.jsx";
 import {
   NAV_ITEMS,
   defaultViewFor,
@@ -138,22 +139,7 @@ for (const scope of LADDER) {
 }
 
 /* ------------------------- every nav id must resolve to something ------- */
-const CUSTOM = new Set([
-  "dashboard",
-  "roles",
-  "permissions",
-  "user-rights",
-  "approvals",
-  "notifications",
-  "reports",
-  "licensing",
-  "system-config",
-  "category-management",
-  "data-entry",
-  "audit",
-  "access-hierarchy",
-  "profile",
-]);
+const CUSTOM = new Set(Object.keys(CUSTOM_VIEWS));
 for (const item of NAV_ITEMS) {
   if (!CUSTOM.has(item.id) && !MODULES[item.id]) {
     problems.push(

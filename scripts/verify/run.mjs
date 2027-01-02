@@ -15,8 +15,11 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
 
-const HERE = new URL(".", import.meta.url).pathname;
+const HERE = fileURLToPath(new URL(".", import.meta.url));
+const require = createRequire(import.meta.url);
 const CHECKS = [
   { name: "seed", file: "verify-seed.py", runner: "python" },
   { name: "rram", file: "verify-rram.mjs", runner: "bundle" },
@@ -55,15 +58,15 @@ for (const check of CHECKS) {
     let output;
 
     if (check.runner === "python") {
-      output = execFileSync("python3", [join(HERE, check.file)], {
+      output = execFileSync(process.env.PYTHON || (process.platform === "win32" ? "python" : "python3"), [join(HERE, check.file)], {
         encoding: "utf8",
       });
     } else {
       const out = join(work, `${check.name}.mjs`);
       execFileSync(
-        "npx",
+        process.execPath,
         [
-          "esbuild",
+          require.resolve("esbuild/bin/esbuild"),
           join(HERE, check.file),
           "--bundle",
           "--platform=node",

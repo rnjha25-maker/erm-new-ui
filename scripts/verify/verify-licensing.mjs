@@ -15,6 +15,13 @@ import { buildPermissions, buildRoles } from '../../src/lib/rram.js'
 const seed = JSON.parse(readFileSync(new URL('../../src/db/seed.json', import.meta.url), 'utf8'))
 const db = { ...seed, permissions: buildPermissions(), roles: buildRoles() }
 
+// Exercise expiry and seat limits without depending on demo tenants in the live seed.
+db.groupCompanies = [
+  ...seed.groupCompanies,
+  { id: 'grp-northwind', name: 'Northwind test fixture', plan: 'Trial',
+    seatLimit: 2, licenseExpiry: '2026-09-01' },
+]
+
 // Pin "today" so the seeded dates give deterministic states regardless of the
 // real clock. The seed is written around a demo date of 2026-10-02.
 const TODAY = new Date('2026-10-02T12:00:00')
